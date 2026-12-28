@@ -2,6 +2,7 @@
 content that does not come from Home Assistant: start_light_playlist and show_url."""
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
@@ -201,9 +202,13 @@ async def _async_start_light_playlist(call: ServiceCall) -> ServiceResponse:
                 "from the Govee app (the Display sensor then shows it as an attribute)")
         try:
             await link.async_pt_real(dev.topic, [looplay.start_packet(playlist_id)])
+            # The light does not announce its new mode after a mode packet: ask, so the Display sensor follows
+            # and the response says what the light is showing now.
+            await asyncio.sleep(1.5)
+            await link.async_status_reply(dev.topic)
         except IotError as err:
             raise HomeAssistantError(f"{dev.name}: {err}") from err
-        results[dev.name] = {"playlist_id": playlist_id}
+        results[dev.name] = {"playlist_id": playlist_id, "showing": entry.runtime_data.states[govee_id].showing}
     return {"devices": results}
 
 
