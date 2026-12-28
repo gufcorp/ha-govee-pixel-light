@@ -638,6 +638,34 @@
           "description": "Pixel light(s) whose playlist to change."
         }
       }
+    },
+    "start_light_playlist": {
+      "name": "Start the light's own playlist",
+      "description": "Start the playlist stored on the light itself, for example one made in the Govee app. Use it to hand the screen back after showing something from Home Assistant.",
+      "fields": {
+        "device_id": {
+          "name": "Light",
+          "description": "Pixel light(s) whose stored playlist to start."
+        },
+        "playlist_id": {
+          "name": "Playlist id",
+          "description": "Id of the stored playlist. Leave empty to use the one the light last reported (the playlist_id attribute of the Display sensor)."
+        }
+      }
+    },
+    "show_url": {
+      "name": "Show effect from URL",
+      "description": "Have the light download and show an effect file that another program serves. The light fetches it over plain HTTP and expects an ETag header holding the MD5 of the body.",
+      "fields": {
+        "device_id": {
+          "name": "Light",
+          "description": "Pixel light(s) to show it on."
+        },
+        "url": {
+          "name": "URL",
+          "description": "Address of the effect file, reachable from the light."
+        }
+      }
     }
   }
 }

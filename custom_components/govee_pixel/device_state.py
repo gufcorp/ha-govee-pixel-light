@@ -46,6 +46,7 @@ class DeviceState:
         self.on: bool | None = None
         self.brightness: int | None = None  # percent, 1-100
         self.mode: bytes | None = None  # last mode echo (aa 05 ..)
+        self.playlist_id: int | None = None  # id of the playlist stored on the light, from its last 0x82 echo
         self.last_report: float | None = None
         self.pixeld_showing: str | None = None  # set when the light runs pixeld (no mode echo)
         self.pixeld_item: str | None = None  # pixeld: the item showing (playlist item, or the image's name)
@@ -95,6 +96,8 @@ class DeviceState:
         if (mode := mode_from_op(payload.get("op"))) is not None:
             changed |= mode != self.mode
             self.mode = mode
+            if len(mode) >= 7 and mode[2] == 0x82:  # aa 05 82 | playlist id LE32 (mirrors looplay.start_packet)
+                self.playlist_id = int.from_bytes(mode[3:7], "little")
         self.last_report = time.time()
         if changed:
             _LOGGER.debug("%s: on=%s brightness=%s mode=%s", self.device, self.on, self.brightness,
@@ -136,4 +139,4 @@ class DeviceState:
 
     def as_dict(self) -> dict[str, Any]:
         return {"on": self.on, "brightness": self.brightness, "mode": self.mode.hex() if self.mode else None,
-                "showing": self.showing, "last_report": self.last_report}
+                "showing": self.showing, "playlist_id": self.playlist_id, "last_report": self.last_report}

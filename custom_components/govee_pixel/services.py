@@ -1,4 +1,5 @@
-"""Actions: show_image / show_weather / show_text / show_animation and the playlist_* actions."""
+"""Actions: show_image / show_weather / show_text / show_animation, the playlist_* actions, and two for
+content that does not come from Home Assistant: start_light_playlist and show_url."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -13,13 +14,14 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from . import content, looplay
 from .const import (
     ATTR_DEVICE_ID, ATTR_DURATION, ATTR_ENABLED, ATTR_HOLD, ATTR_ITEM_TYPE, ATTR_NAME, ATTR_NEW_NAME, ATTR_OPTIONS,
-    ATTR_POSITION, ATTR_SHOW_IF, DEFAULT_INTERRUPT_SECONDS,
+    ATTR_PLAYLIST_ID, ATTR_POSITION, ATTR_SHOW_IF, ATTR_URL, DEFAULT_INTERRUPT_SECONDS,
     DEFAULT_ITEM_SECONDS, DOMAIN, SERVICE_PLAYLIST_ADD, SERVICE_PLAYLIST_CLEAR, SERVICE_PLAYLIST_HOLD,
     SERVICE_PLAYLIST_NEXT, SERVICE_PLAYLIST_PREVIOUS, SERVICE_PLAYLIST_REFRESH, SERVICE_PLAYLIST_REMOVE,
     SERVICE_PLAYLIST_RESUME, SERVICE_PLAYLIST_SHOW_ITEM, SERVICE_PLAYLIST_UPDATE, SERVICE_SHOW_ANIMATION,
-    SERVICE_SHOW_IMAGE, SERVICE_SHOW_TEXT, SERVICE_SHOW_WEATHER,
+    SERVICE_SHOW_IMAGE, SERVICE_SHOW_TEXT, SERVICE_SHOW_URL, SERVICE_SHOW_WEATHER, SERVICE_START_LIGHT_PLAYLIST,
 )
 from .display import async_show
+from .iot import CommandLink, IotError
 
 if TYPE_CHECKING:
     from . import GoveePixelConfigEntry
@@ -76,6 +78,9 @@ PLAYLIST_SHOW_ITEM_SCHEMA = vol.Schema({**TARGET, vol.Required(ATTR_NAME): cv.st
 PLAYLIST_HOLD_SCHEMA = vol.Schema({**TARGET, vol.Optional(ATTR_HOLD, default=True): cv.boolean})
 PLAYLIST_REMOVE_SCHEMA = vol.Schema({**TARGET, vol.Required(ATTR_NAME): cv.string})
 TARGET_SCHEMA = vol.Schema(TARGET)
+START_LIGHT_PLAYLIST_SCHEMA = vol.Schema({
+    **TARGET, vol.Optional(ATTR_PLAYLIST_ID): vol.All(vol.Coerce(int), vol.Range(0, 0xFFFFFFFF))})
+SHOW_URL_SCHEMA = vol.Schema({**TARGET, vol.Required(ATTR_URL): vol.All(cv.url, vol.Length(max=512))})
 
 
 def _resolve(hass: HomeAssistant, device_ids: list[str]) -> list[tuple[GoveePixelConfigEntry, str]]:
@@ -170,6 +175,54 @@ async def _async_playlist_refresh(call: ServiceCall) -> None:
             await c.async_push(force=True)
 
 
+def _stock_links(call: ServiceCall):
+    """(entry, Govee id, device, command link) per target, for actions that speak the stock firmware's protocol."""
+    out = []
+    for entry, govee_id in _resolve(call.hass, call.data[ATTR_DEVICE_ID]):
+        dev, link = entry.runtime_data.devices[govee_id], entry.runtime_data.iot
+        if not isinstance(link, CommandLink):
+            raise ServiceValidationError(f"{dev.name} runs pixeld, which does not take this command")
+        out.append((entry, govee_id, dev, link))
+    return out
+
+
+async def _async_start_light_playlist(call: ServiceCall) -> ServiceResponse:
+    """Start the playlist stored on the light itself, e.g. one made in the Govee app.
+
+    The light keeps one playlist and reports its id while playing it; that id is remembered (until Home
+    Assistant restarts) and used here unless the call gives one.
+    """
+    results = {}
+    for entry, govee_id, dev, link in _stock_links(call):
+        playlist_id = call.data.get(ATTR_PLAYLIST_ID, entry.runtime_data.states[govee_id].playlist_id)
+        if playlist_id is None:
+            raise ServiceValidationError(
+                f"{dev.name} has not reported a playlist id yet: pass playlist_id, or start the playlist once "
+                "from the Govee app (the Display sensor then shows it as an attribute)")
+        try:
+            await link.async_pt_real(dev.topic, [looplay.start_packet(playlist_id)])
+        except IotError as err:
+            raise HomeAssistantError(f"{dev.name}: {err}") from err
+        results[dev.name] = {"playlist_id": playlist_id}
+    return {"devices": results}
+
+
+async def _async_show_url(call: ServiceCall) -> ServiceResponse:
+    """Have the light download and show an effect file served by something else on the LAN."""
+    url, results = call.data[ATTR_URL], {}
+    for _entry, _govee_id, dev, link in _stock_links(call):
+        try:
+            ok = await link.async_pt_url(dev.topic, url)
+        except IotError as err:
+            raise HomeAssistantError(f"{dev.name}: {err}") from err
+        if ok is False:
+            raise HomeAssistantError(
+                f"{dev.name} could not download {url}. It must be reachable from the light over plain HTTP and "
+                'answer with an effect file and an ETag header holding the MD5 of the body ("<md5>").')
+        results[dev.name] = {"confirmed": bool(ok)}
+    return {"devices": results}
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     for service, kind in SHOW_SERVICES.items():
@@ -190,3 +243,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_PLAYLIST_HOLD, _async_playlist_hold, PLAYLIST_HOLD_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, service, handler, schema=schema)
+    for service, handler, schema in (
+        (SERVICE_START_LIGHT_PLAYLIST, _async_start_light_playlist, START_LIGHT_PLAYLIST_SCHEMA),
+        (SERVICE_SHOW_URL, _async_show_url, SHOW_URL_SCHEMA),
+    ):
+        hass.services.async_register(DOMAIN, service, handler, schema=schema,
+                                     supports_response=SupportsResponse.OPTIONAL)

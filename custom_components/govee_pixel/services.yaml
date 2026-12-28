@@ -379,3 +379,23 @@ playlist_resume:
 playlist_refresh:
   fields:
     device_id: *target
+
+start_light_playlist:
+  fields:
+    device_id: *target
+    playlist_id:
+      selector:
+        number:
+          min: 0
+          max: 4294967295
+          mode: box
+
+show_url:
+  fields:
+    device_id: *target
+    url:
+      required: true
+      example: "http://192.168.1.10:8790/api/govee_pixel/f/pages.bin"
+      selector:
+        text:
+          type: url

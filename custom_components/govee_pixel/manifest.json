@@ -5,10 +5,10 @@
   "codeowners": ["@dtbell91"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "network"],
-  "documentation": "https://github.com/dtbell91/ha-govee-pixel-light",
+  "documentation": "https://github.com/gufcorp/ha-govee-pixel-light",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/dtbell91/ha-govee-pixel-light/issues",
+  "issue_tracker": "https://github.com/gufcorp/ha-govee-pixel-light/issues",
   "loggers": ["custom_components.govee_pixel"],
   "requirements": ["paho-mqtt>=2.0.0"],
-  "version": "0.12.0"
+  "version": "0.12.0+gufcorp.1"
 }

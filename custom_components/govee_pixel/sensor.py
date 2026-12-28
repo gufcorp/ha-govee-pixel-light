@@ -83,6 +83,7 @@ class DisplaySensor(LightStateEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"mode": self.state_.mode.hex() if self.state_.mode else None,
+                "playlist_id": self.state_.playlist_id,
                 "last_report": _ts(self.state_.last_report)}
 
 

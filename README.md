@@ -1,5 +1,16 @@
 # Govee Pixel Light (H8630) for Home Assistant
 
+> **This is a fork** of [dtbell91/ha-govee-pixel-light](https://github.com/dtbell91/ha-govee-pixel-light) (MIT),
+> used with an H6631 on stock firmware 1.00.91. It adds two actions for content that does not come from Home
+> Assistant; everything else is upstream 0.12.0.
+>
+> - `govee_pixel.start_light_playlist` starts the playlist stored on the light itself, for example one made in
+>   the Govee app, so the screen can go back to it after an image. `playlist_id` is optional: the light reports
+>   the id while it plays the playlist, and the Display sensor shows it as the `playlist_id` attribute.
+> - `govee_pixel.show_url` has the light download an effect file served by another program (`url`). The light
+>   fetches it over plain HTTP, not HTTPS, and expects an `ETag` header holding the MD5 of the body. This is how
+>   a 52×32 effect reaches the H6631, which this integration otherwise treats as 32×32.
+
 Unofficial; not affiliated with or endorsed by Govee.
 
 Shows any picture or animated GIF on a Govee H8630 Gaming Pixel Light (32×32) from Home Assistant

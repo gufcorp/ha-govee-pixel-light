@@ -49,6 +49,8 @@ SERVICE_PLAYLIST_NEXT = "playlist_next"
 SERVICE_PLAYLIST_PREVIOUS = "playlist_previous"
 SERVICE_PLAYLIST_SHOW_ITEM = "playlist_show_item"
 SERVICE_PLAYLIST_HOLD = "playlist_hold"
+SERVICE_START_LIGHT_PLAYLIST = "start_light_playlist"  # the playlist stored on the light (e.g. made in the Govee app)
+SERVICE_SHOW_URL = "show_url"  # have the light download an effect file that something else serves
 
 ATTR_DEVICE_ID = "device_id"
 ATTR_IMAGE_PATH = "image_path"
@@ -81,6 +83,8 @@ ATTR_SHOW_IF = "show_if"
 ATTR_ENABLED = "enabled"
 ATTR_NEW_NAME = "new_name"
 ATTR_HOLD = "hold"
+ATTR_PLAYLIST_ID = "playlist_id"
+ATTR_URL = "url"
 
 # How long a served effect stays downloadable (the light fetches it within seconds).
 EFFECT_TTL = 600
